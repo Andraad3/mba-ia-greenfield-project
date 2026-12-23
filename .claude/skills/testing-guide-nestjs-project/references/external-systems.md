@@ -37,89 +37,47 @@ How each external system is handled in tests. These strategies were confirmed wi
 
 ---
 
-## Object Storage — Local Filesystem
+## Object Storage — MinIO (Docker)
 
-**Strategy:** Local filesystem storage in development and tests. S3 in production.
+**Strategy:** Real MinIO via the Docker `minio` service, through the same `StorageService` used in production. No filesystem adapter: signed URLs, multipart uploads and range requests only exist in a real S3 API.
 
-**Approach:**
-- The storage layer should use an abstraction (e.g., `StorageService` interface) that allows switching between local filesystem and S3
-- In tests, use the local filesystem adapter — no mocking needed
-- Use a temporary directory for test uploads: `os.tmpdir()` or a dedicated `test-uploads/` directory
-- Clean up test files in `afterAll`
-
-**Setup pattern:**
-```typescript
-// In test module setup
-{
-  provide: 'STORAGE_CONFIG',
-  useValue: {
-    driver: 'local',
-    basePath: path.join(os.tmpdir(), 'streamtube-test-uploads'),
-  },
-}
-```
+**Test isolation:**
+- Use a random key per test, such as `tests/${randomUUID()}`; there is no need to empty the bucket
+- `src/test/setup-env.ts` points `S3_PUBLIC_ENDPOINT` to the Compose service, so tests can call signed URLs from inside the container
 
 **Integration test:**
 ```typescript
-import * as fs from 'fs';
-import * as path from 'path';
-import * as os from 'os';
+it('should answer range requests with partial content', async () => {
+  await storage.putObject(key, Buffer.from('0123456789'), 'video/mp4');
+  const url = await storage.signPublicReadUrl(key, { expiresIn: 60 });
 
-describe('StorageService (integration)', () => {
-  const testDir = path.join(os.tmpdir(), 'streamtube-test-uploads');
+  const response = await fetch(url, { headers: { Range: 'bytes=2-5' } });
 
-  afterAll(() => {
-    fs.rmSync(testDir, { recursive: true, force: true });
-  });
-
-  it('should upload and retrieve a file', async () => {
-    const buffer = Buffer.from('test content');
-    const key = await storageService.upload(buffer, 'test.txt');
-
-    const retrieved = await storageService.get(key);
-    expect(retrieved.toString()).toBe('test content');
-  });
+  expect(response.status).toBe(206);
 });
 ```
+
+**Media files:** generate them with `sampleVideo()` and `sampleAudio()` from `src/test/media-samples.ts` instead of committing binaries.
 
 ---
 
-## Message Queue — Real (Docker)
+## Message Queue — BullMQ on Redis (Docker)
 
-**Strategy:** Real message broker in Docker. The specific technology is TBD per the architecture diagram (likely BullMQ with Redis or RabbitMQ).
+**Strategy:** Real Redis via the Docker `redis` service.
 
-**When the queue technology is chosen, configure:**
-- A queue broker service in `compose.yaml` (e.g., Redis for BullMQ, RabbitMQ for AMQP)
-- Test isolation: use dedicated test queues or clean queues between tests
-- For publisher tests: assert the job is enqueued with correct data
-- For consumer tests: submit a job and assert the processing outcome
+**Test isolation:**
+- `src/test/setup-env.ts` sets a `QUEUE_PREFIX` for tests, so the `video-worker` container never takes their jobs
+- Call `queue.obliterate({ force: true })` in `beforeEach`
 
-**Setup pattern (BullMQ example):**
-```typescript
-// In test module
-BullModule.forRoot({
-  connection: {
-    host: process.env.REDIS_HOST ?? 'localhost',
-    port: Number(process.env.REDIS_PORT ?? 6379),
-  },
-}),
-BullModule.registerQueue({ name: 'video-processing' }),
-```
+**Publisher tests:** assert the job is stored with the right data and options.
 
 ```typescript
-describe('VideoService (integration - queue)', () => {
-  it('should enqueue a processing job on upload', async () => {
-    await videoService.upload(videoData);
-
-    const queue = module.get<Queue>(getQueueToken('video-processing'));
-    const jobs = await queue.getJobs(['waiting']);
-    expect(jobs).toHaveLength(1);
-    expect(jobs[0].data).toEqual(
-      expect.objectContaining({ videoId: expect.any(String) }),
-    );
-  });
-});
+const queue = module.get<Queue>(getQueueToken(VIDEO_PROCESSING_QUEUE));
+await producer.enqueue(videoId);
+expect(await queue.getJob(videoId)).toMatchObject({ data: { videoId } });
 ```
+
+**Consumer tests:** boot `WorkerModule`, call `module.init()` (which starts the processors), add a job and wait for the outcome in the database with `waitFor` from `src/test/wait-for.ts`.
 
 ---
 

@@ -203,7 +203,7 @@ _E2E tests are listed inline in each SI, as in phase 02; the optional `plan-test
 | Artifact | Layer | Test file |
 |----------|-------|-----------|
 | `VideosController` | E2E: draft, part URLs, resume, completion, validation, authentication, ownership | `test/videos.e2e-spec.ts` |
-| `VideosModule` | Unit: compilation | `src/videos/videos.module.spec.ts` |
+| `VideosModule` | Integration: compilation | `src/videos/videos.module.integration-spec.ts` |
 
 **Dependencies:** SI-03.6
 
