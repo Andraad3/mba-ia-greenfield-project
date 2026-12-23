@@ -17,6 +17,31 @@ services:
       minio-init:
         condition: service_completed_successfully
 
+  # Same codebase as the API, without an HTTP server. On a fresh clone it waits
+  # for the dependencies and the .env file created in the setup steps.
+  video-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    command:
+      - sh
+      - -c
+      - >-
+        until [ -f .env ] && [ -d node_modules/ts-node ] && [ -d node_modules/bullmq ]; do
+        echo 'Waiting for npm install and .env'; sleep 5; done;
+        exec node -r ts-node/register/transpile-only src/worker.ts
+    volumes:
+      - .:/home/node/app
+    restart: unless-stopped
+    stop_grace_period: 30s
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
+
   db:
     image: postgres:17
     ports:

@@ -35,12 +35,9 @@ describe('Database migrations (integration)', () => {
 
     await dataSource.initialize();
 
-    await Promise.all([
-      ...MANAGED_TABLES.map((table) =>
-        dataSource.query(`DROP TABLE IF EXISTS "${table}" CASCADE`),
-      ),
-      dataSource.query(`DROP TABLE IF EXISTS "migrations" CASCADE`),
-    ]);
+    // One statement: parallel drops of tables linked by foreign keys deadlock.
+    const tables = [...MANAGED_TABLES, 'migrations'].map((name) => `"${name}"`);
+    await dataSource.query(`DROP TABLE IF EXISTS ${tables.join(', ')} CASCADE`);
     // Dropping a table keeps its enum type, which would break re-runs.
     await dataSource.query(
       `DROP TYPE IF EXISTS "verification_tokens_type_enum", "videos_status_enum"`,
