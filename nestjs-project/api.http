@@ -118,3 +118,54 @@ Content-Type: {{contentType}}
   "token": "{{resetToken}}",
   "new_password": "new-password123"
 }
+
+
+###
+# ─────────────────────────────────────────────
+# VÍDEOS
+# ─────────────────────────────────────────────
+
+### Criar rascunho e abrir o upload
+# size_bytes deve ser o tamanho exato do arquivo
+# @name createVideo
+POST {{baseUrl}}/videos
+Authorization: Bearer {{accessToken}}
+Content-Type: {{contentType}}
+
+{
+  "title": "Meu vídeo",
+  "filename": "video.mp4",
+  "content_type": "video/mp4",
+  "size_bytes": 1048576
+}
+
+### Assinar URLs das partes
+# Envie os bytes de cada parte direto para a URL: curl -T parte.bin "<url>"
+POST {{baseUrl}}/videos/{{createVideo.response.body.$.public_id}}/upload/part-urls
+Authorization: Bearer {{accessToken}}
+Content-Type: {{contentType}}
+
+{
+  "part_numbers": [1]
+}
+
+### Consultar partes enviadas e status do processamento
+GET {{baseUrl}}/videos/{{createVideo.response.body.$.public_id}}/upload
+Authorization: Bearer {{accessToken}}
+
+### Concluir o upload e iniciar o processamento
+POST {{baseUrl}}/videos/{{createVideo.response.body.$.public_id}}/upload/complete
+Authorization: Bearer {{accessToken}}
+
+### Detalhes do vídeo (público, somente ready)
+GET {{baseUrl}}/videos/{{createVideo.response.body.$.public_id}}
+
+### Streaming (302 para o storage, que responde 206)
+GET {{baseUrl}}/videos/{{createVideo.response.body.$.public_id}}/stream
+Range: bytes=0-1023
+
+### Download
+GET {{baseUrl}}/videos/{{createVideo.response.body.$.public_id}}/download
+
+### Thumbnail
+GET {{baseUrl}}/videos/{{createVideo.response.body.$.public_id}}/thumbnail
