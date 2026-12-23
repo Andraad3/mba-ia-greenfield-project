@@ -261,8 +261,7 @@ _E2E tests are listed inline in each SI, as in phase 02; the optional `plan-test
 | Artifact | Layer | Test file |
 |----------|-------|-----------|
 | `VideoProcessor` | Unit: permanent and retryable failures, final attempt | `src/worker/video.processor.spec.ts` |
-| `VideoProcessingService` | Integration: ready, repeated delivery | `src/worker/video-processing.service.integration-spec.ts` |
-| `WorkerModule` | Integration: job consumed from Redis through to `ready` and `error` | `src/worker/worker.module.integration-spec.ts` |
+| `WorkerModule`, `VideoProcessingService` | Integration: job consumed from Redis through to `ready` and `error`, exhausted attempts, repeated delivery | `src/worker/worker.module.integration-spec.ts` |
 
 **Dependencies:** SI-03.6, SI-03.8
 
@@ -551,21 +550,21 @@ SI-03.3 (root, independent)
 
 ## Deliverables
 
-- [ ] SI-03.1 — Preparar infraestrutura de storage e fila
-- [ ] SI-03.2 — Criar namespaces de configuração
-- [ ] SI-03.3 — Criar entidade Video e migration
-- [ ] SI-03.4 — Implementar StorageService
-- [ ] SI-03.5 — Pré-cadastrar vídeo como rascunho
-- [ ] SI-03.6 — Assinar partes e concluir upload
-- [ ] SI-03.7 — Expor endpoints de upload
-- [ ] SI-03.8 — Extrair metadados e thumbnail
-- [ ] SI-03.9 — Processar vídeos no worker
-- [ ] SI-03.10 — Entregar streaming, download e thumbnail
-- [ ] SI-03.11 — Atualizar documentação
+- [x] SI-03.1 — Preparar infraestrutura de storage e fila
+- [x] SI-03.2 — Criar namespaces de configuração
+- [x] SI-03.3 — Criar entidade Video e migration
+- [x] SI-03.4 — Implementar StorageService
+- [x] SI-03.5 — Pré-cadastrar vídeo como rascunho
+- [x] SI-03.6 — Assinar partes e concluir upload
+- [x] SI-03.7 — Expor endpoints de upload
+- [x] SI-03.8 — Extrair metadados e thumbnail
+- [x] SI-03.9 — Processar vídeos no worker
+- [x] SI-03.10 — Entregar streaming, download e thumbnail
+- [x] SI-03.11 — Atualizar documentação
 
 **Full test suites** (inside the `nestjs-api` container):
 
-- [ ] Unit and integration tests pass (`npm test -- --runInBand`)
-- [ ] E2E tests pass (`npm run test:e2e`)
-- [ ] Type check passes (`npx tsc --noEmit`)
-- [ ] Lint passes (`npm run lint`)
+- [x] Unit and integration tests pass (`npm test`)
+- [x] E2E tests pass (`npm run test:e2e`)
+- [x] Type check passes (`npx tsc --noEmit`)
+- [x] Lint passes (`npm run lint`)

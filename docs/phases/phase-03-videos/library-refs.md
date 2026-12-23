@@ -53,7 +53,7 @@ Notes taken from the Context7 documentation of the libraries decided in this pha
 **Decided in:** `phase-03-videos/TD-02`.
 
 - Commands used: `CreateMultipartUpload`, `UploadPart` (only signed), `ListParts`, `CompleteMultipartUpload`, `HeadObject`, `GetObject` (only signed), `PutObject`.
-- `paginateListParts` walks all pages of stored parts.
+- Page `ListParts` by `IsTruncated` and `NextPartNumberMarker`. Do not use `paginateListParts`: MinIO marks the last page with `"0"` and the paginator never ends.
 - MinIO needs `forcePathStyle: true`.
 - By default the client adds checksums to requests. `requestChecksumCalculation: 'WHEN_REQUIRED'` keeps them out of presigned part URLs, which the client could not satisfy.
 

@@ -12,7 +12,7 @@ This is a monorepo:
 
 - `nestjs-project/` — Backend API (NestJS 11, TypeScript, Express). Contains the API (auth, users, channels, videos) and the video processing worker.
 - `docs/` — Project documentation, architecture diagrams, and planning.
-- `next-frontend/` — Web interface (Next.js), with its own Compose stack and `CLAUDE.md`. Its video screens are not integrated with the video endpoints yet.
+- `next-frontend/` — Web interface (Next.js), with its own Compose stack and `CLAUDE.md`. Only the authentication screens exist so far.
 
 ## Architecture (C4 Container Diagram)
 
