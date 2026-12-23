@@ -110,6 +110,21 @@ describe('exportSpec (integration)', () => {
     }
   });
 
+  it('protects the upload endpoints and leaves the delivery ones public', () => {
+    const paths = document.paths as Record<
+      string,
+      Record<string, { security?: unknown; responses: object }>
+    >;
+
+    expect(paths['/videos'].post.security).toBeDefined();
+    expect(paths['/videos/{publicId}/upload'].get.security).toBeDefined();
+    for (const path of ['stream', 'download', 'thumbnail']) {
+      const operation = paths[`/videos/{publicId}/${path}`].get;
+      expect(operation.security).toBeUndefined();
+      expect(Object.keys(operation.responses)).toEqual(['302', '404']);
+    }
+  });
+
   it('all auth endpoints have a non-empty summary', () => {
     const paths = document.paths as Record<
       string,

@@ -12,6 +12,35 @@ services:
         condition: service_healthy
       mailpit:
         condition: service_started
+      redis:
+        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
+
+  # Same codebase as the API, without an HTTP server. On a fresh clone it waits
+  # for the dependencies and the .env file created in the setup steps.
+  video-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    command:
+      - sh
+      - -c
+      - >-
+        until [ -f .env ] && [ -d node_modules/ts-node ] && [ -d node_modules/bullmq ]; do
+        echo 'Waiting for npm install and .env'; sleep 5; done;
+        exec node -r ts-node/register/transpile-only src/worker.ts
+    volumes:
+      - .:/home/node/app
+    restart: unless-stopped
+    stop_grace_period: 30s
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
 
   db:
     image: postgres:17
@@ -33,4 +62,50 @@ services:
       - "1025:1025"
       - "8025:8025"
 
+  redis:
+    image: redis:8-alpine
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
 
+  # Upstream minio/minio images were removed from Docker Hub; this is a
+  # maintained rebuild of the same server, pinned by digest.
+  minio:
+    image: &minio-image cgr.dev/chainguard/minio@sha256:bfa661bc333439608b9b8c84e97db9c9129345c03f200de971f75ab80f97f01b
+    command: ["server", "/data", "--console-address", ":9001"]
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    environment: &minio-credentials
+      MINIO_ROOT_USER: streamtube
+      MINIO_ROOT_PASSWORD: streamtube
+      # Abandoned multipart uploads are discarded after 7 days
+      MINIO_API_STALE_UPLOADS_EXPIRY: 168h
+    volumes:
+      - minio-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "mc alias set local http://localhost:9000 $$MINIO_ROOT_USER $$MINIO_ROOT_PASSWORD >/dev/null && mc ready local"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  minio-init:
+    image: *minio-image
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >-
+        mc alias set storage http://minio:9000 $$MINIO_ROOT_USER $$MINIO_ROOT_PASSWORD
+        && mc mb --ignore-existing storage/streamtube-videos
+    environment: *minio-credentials
+    depends_on:
+      minio:
+        condition: service_healthy
+
+volumes:
+  redis-data:
+  minio-data:

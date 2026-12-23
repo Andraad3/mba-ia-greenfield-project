@@ -6,6 +6,8 @@ const requiredEnv = {
   DB_NAME: 'db',
   JWT_SECRET: 'secret',
   JWT_REFRESH_SECRET: 'refresh-secret',
+  S3_ACCESS_KEY: 'access',
+  S3_SECRET_KEY: 'secret',
 };
 
 const validate = (env: Record<string, string>) =>
@@ -35,5 +37,29 @@ describe('envValidationSchema — SWAGGER_ENABLED', () => {
     const { value, error } = validate({});
     expect(error).toBeUndefined();
     expect(value.SWAGGER_ENABLED).toBe('false');
+  });
+});
+
+describe('envValidationSchema — storage, queue and upload', () => {
+  it.each(['S3_ACCESS_KEY', 'S3_SECRET_KEY'])('should require %s', (name) => {
+    const { error } = envValidationSchema.validate(
+      { ...requiredEnv, [name]: undefined },
+      { allowUnknown: true, abortEarly: false },
+    );
+    expect(error?.message).toContain(name);
+  });
+
+  it('should reject a part size below the 5MiB accepted by S3', () => {
+    const { error } = validate({ UPLOAD_PART_SIZE_BYTES: '5242879' });
+    expect(error?.message).toContain('UPLOAD_PART_SIZE_BYTES');
+  });
+
+  it('should default to Compose service names and 64MiB parts', () => {
+    const { value } = validate({});
+    expect(value).toMatchObject({
+      S3_ENDPOINT: 'http://minio:9000',
+      REDIS_HOST: 'redis',
+      UPLOAD_PART_SIZE_BYTES: 67108864,
+    });
   });
 });
