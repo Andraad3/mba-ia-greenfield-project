@@ -1,7 +1,7 @@
 ---
 scope_type: phase
 related_phases: [3]
-status: pending
+status: decided
 date: 2026-12-22
 scope_description: "Backend foundation for video upload and processing: background queue, 10GB upload protocol, object storage layout, worker runtime, metadata/thumbnail extraction, unique video URL, streaming/download delivery, and the video status lifecycle."
 ---
@@ -44,7 +44,9 @@ _Subprojects in scope:_
 
 **Recommendation:** **Option A (BullMQ on Redis)** — Retry, backoff and crash recovery for long jobs come ready, and the Nest 11 integration is first-party. The cost is the dual write between PostgreSQL and Redis, which TD-08 handles with an idempotent completion step. Pin the 11.x line of `@nestjs/bullmq` with BullMQ 5.x to match the installed Nest major.
 
-**Decision:** _[pending]_
+**Decision:** A (BullMQ on Redis)
+
+**Libraries:** `@nestjs/bullmq@^11.0.x`, `bullmq@^5.x`
 
 ---
 
@@ -75,7 +77,9 @@ _Subprojects in scope:_
 
 **Recommendation:** **Option A (Presigned S3 multipart upload)** — It is the only option that reaches 10GB on S3, resumes per part and keeps the API out of the data path. The API uses fixed 64MiB parts (160 parts for 10GiB), caps the declared size at 10GiB, and reads the stored parts from storage on completion instead of trusting sizes or ETags sent by the client.
 
-**Decision:** _[pending]_
+**Decision:** A (Presigned S3 multipart upload)
+
+**Libraries:** `@aws-sdk/client-s3@^3.x`, `@aws-sdk/s3-request-presigner@^3.x`
 
 ---
 
@@ -101,7 +105,7 @@ _Subprojects in scope:_
 
 **Recommendation:** **Option A (One private bucket, key prefix per video, two endpoints)** — Drafts must not leak, and one policy is easier to keep correct. For the image, use the MinIO rebuild published by Chainguard, pinned by digest, because `minio/minio` can no longer be pulled. The original filename is stored in the database and never used in a key.
 
-**Decision:** _[pending]_
+**Decision:** A (One private bucket, key prefix per video, two endpoints)
 
 ---
 
@@ -132,7 +136,7 @@ _Subprojects in scope:_
 
 **Recommendation:** **Option A (Separate container, same codebase, own entrypoint)** — It gives process isolation without duplicating the domain model.
 
-**Decision:** _[pending]_
+**Decision:** A (Separate container, same codebase, own entrypoint)
 
 ---
 
@@ -163,7 +167,7 @@ _Subprojects in scope:_
 
 **Recommendation:** **Option A (Call ffprobe and ffmpeg directly, reading from a presigned URL)** — Two commands do not justify an unsupported wrapper, and range reads keep cost independent of file size. Binaries come from the Debian package in the project image. The frame is taken at 10% of the duration, which avoids black opening frames, and saved as JPEG.
 
-**Decision:** _[pending]_
+**Decision:** A (Call ffprobe and ffmpeg directly, reading from a presigned URL)
 
 ---
 
@@ -194,7 +198,7 @@ _Subprojects in scope:_
 
 **Recommendation:** **Option A (Random 11-character id with a unique constraint)** — 64 random bits make collisions rare and the unique constraint plus retry makes them harmless.
 
-**Decision:** _[pending]_
+**Decision:** A (Random 11-character id with a unique constraint)
 
 ---
 
@@ -225,7 +229,7 @@ _Subprojects in scope:_
 
 **Recommendation:** **Option A (API redirects to a presigned storage URL)** — It meets both capabilities while the API only authorizes. The URL lasts long enough for a viewing session, because players keep using the redirected address for later ranges.
 
-**Decision:** _[pending]_
+**Decision:** A (API redirects to a presigned storage URL)
 
 ---
 
@@ -256,7 +260,7 @@ _Subprojects in scope:_
 
 **Recommendation:** **Option A (Four states with an idempotent completion step)** — An outbox is disproportionate for one event. The job runs up to 3 attempts with exponential backoff; an invalid media file fails at once, without retry. After the last failure the video becomes `error` with a stored reason, and the source file is kept for diagnosis. The worker only changes a video that is still `processing`, so a job delivered twice has no effect.
 
-**Decision:** _[pending]_
+**Decision:** A (Four states with an idempotent completion step)
 
 ---
 
@@ -264,11 +268,11 @@ _Subprojects in scope:_
 
 | ID | Scope | Decision | Recommendation | Choice |
 |----|-------|----------|---------------|--------|
-| TD-01 | Backend | Background Queue Technology | A (BullMQ on Redis) | _[pending]_ |
-| TD-02 | Cross-layer | Upload Protocol for Files up to 10GB | A (Presigned S3 multipart upload) | _[pending]_ |
-| TD-03 | Backend | Object Storage Layout and Endpoints | A (One private bucket, two endpoints) | _[pending]_ |
-| TD-04 | Backend | Worker Runtime | A (Separate container, same codebase) | _[pending]_ |
-| TD-05 | Backend | Metadata Extraction and Thumbnail Generation | A (Direct ffprobe/ffmpeg over URL) | _[pending]_ |
-| TD-06 | Cross-layer | Unique Video URL Identifier | A (Random 11-character id) | _[pending]_ |
-| TD-07 | Cross-layer | Streaming and Download Delivery | A (Redirect to presigned URL) | _[pending]_ |
-| TD-08 | Backend | Video Status Lifecycle and Failure Handling | A (Four states, idempotent completion) | _[pending]_ |
+| TD-01 | Backend | Background Queue Technology | A (BullMQ on Redis) | A |
+| TD-02 | Cross-layer | Upload Protocol for Files up to 10GB | A (Presigned S3 multipart upload) | A |
+| TD-03 | Backend | Object Storage Layout and Endpoints | A (One private bucket, two endpoints) | A |
+| TD-04 | Backend | Worker Runtime | A (Separate container, same codebase) | A |
+| TD-05 | Backend | Metadata Extraction and Thumbnail Generation | A (Direct ffprobe/ffmpeg over URL) | A |
+| TD-06 | Cross-layer | Unique Video URL Identifier | A (Random 11-character id) | A |
+| TD-07 | Cross-layer | Streaming and Download Delivery | A (Redirect to presigned URL) | A |
+| TD-08 | Backend | Video Status Lifecycle and Failure Handling | A (Four states, idempotent completion) | A |

@@ -3,7 +3,7 @@ kind: phase
 name: phase-03-videos
 sources_mtime:
   docs/project-plan.md: "2026-12-22T22:54:51-03:00"
-  docs/decisions/technical-decisions-phase-03-videos.md: "2026-12-22T23:16:13-03:00"
+  docs/decisions/technical-decisions-phase-03-videos.md: "2026-12-22T23:19:45-03:00"
   docs/phases/phase-01-configuracao-base/context.md: "2026-12-22T22:55:03-03:00"
   docs/phases/phase-02-auth/context.md: "2026-12-22T22:55:03-03:00"
   .claude/skills/testing-guide-nestjs-project/SKILL.md: "2026-12-22T22:54:51-03:00"
@@ -43,14 +43,14 @@ sources_mtime:
 
 | Ref | Source | Scope | Topic | Status | Decision | Libraries |
 |-----|--------|-------|-------|--------|----------|-----------|
-| phase-03-videos/TD-01 | phase | Backend | Background Queue Technology | pending | — | — |
-| phase-03-videos/TD-02 | phase | Cross-layer | Upload Protocol for Files up to 10GB | pending | — | — |
-| phase-03-videos/TD-03 | phase | Backend | Object Storage Layout and Endpoints | pending | — | — |
-| phase-03-videos/TD-04 | phase | Backend | Worker Runtime | pending | — | — |
-| phase-03-videos/TD-05 | phase | Backend | Metadata Extraction and Thumbnail Generation | pending | — | — |
-| phase-03-videos/TD-06 | phase | Cross-layer | Unique Video URL Identifier | pending | — | — |
-| phase-03-videos/TD-07 | phase | Cross-layer | Streaming and Download Delivery | pending | — | — |
-| phase-03-videos/TD-08 | phase | Backend | Video Status Lifecycle and Failure Handling | pending | — | — |
+| phase-03-videos/TD-01 | phase | Backend | Background Queue Technology | decided | A (BullMQ on Redis) | @nestjs/bullmq@^11.0.x, bullmq@^5.x |
+| phase-03-videos/TD-02 | phase | Cross-layer | Upload Protocol for Files up to 10GB | decided | A (Presigned S3 multipart upload) | @aws-sdk/client-s3@^3.x, @aws-sdk/s3-request-presigner@^3.x |
+| phase-03-videos/TD-03 | phase | Backend | Object Storage Layout and Endpoints | decided | A (One private bucket, key prefix per video, two endpoints) | — |
+| phase-03-videos/TD-04 | phase | Backend | Worker Runtime | decided | A (Separate container, same codebase, own entrypoint) | — |
+| phase-03-videos/TD-05 | phase | Backend | Metadata Extraction and Thumbnail Generation | decided | A (Call ffprobe and ffmpeg directly, reading from a presigned URL) | — |
+| phase-03-videos/TD-06 | phase | Cross-layer | Unique Video URL Identifier | decided | A (Random 11-character id with a unique constraint) | — |
+| phase-03-videos/TD-07 | phase | Cross-layer | Streaming and Download Delivery | decided | A (API redirects to a presigned storage URL) | — |
+| phase-03-videos/TD-08 | phase | Backend | Video Status Lifecycle and Failure Handling | decided | A (Four states with an idempotent completion step) | — |
 
 _Source files:_
 
@@ -72,7 +72,53 @@ _Source files:_
 
 ## Decisions Detail
 
-_No decided TDs yet._
+### phase-03-videos/TD-01
+
+**Recommendation:** BullMQ on Redis — Retry, backoff and crash recovery for long jobs come ready, and the Nest 11 integration is first-party. The cost is the dual write between PostgreSQL and Redis, which TD-08 handles with an idempotent completion step. Pin the 11.x line of `@nestjs/bullmq` with BullMQ 5.x to match the installed Nest major.
+
+**Libraries:** `@nestjs/bullmq@^11.0.x`, `bullmq@^5.x`
+
+### phase-03-videos/TD-02
+
+**Recommendation:** Presigned S3 multipart upload — It is the only option that reaches 10GB on S3, resumes per part and keeps the API out of the data path. The API uses fixed 64MiB parts (160 parts for 10GiB), caps the declared size at 10GiB, and reads the stored parts from storage on completion instead of trusting sizes or ETags sent by the client.
+
+**Libraries:** `@aws-sdk/client-s3@^3.x`, `@aws-sdk/s3-request-presigner@^3.x`
+
+### phase-03-videos/TD-03
+
+**Recommendation:** One private bucket, key prefix per video, two endpoints — Drafts must not leak, and one policy is easier to keep correct. For the image, use the MinIO rebuild published by Chainguard, pinned by digest, because `minio/minio` can no longer be pulled. The original filename is stored in the database and never used in a key.
+
+**Libraries:** —
+
+### phase-03-videos/TD-04
+
+**Recommendation:** Separate container, same codebase, own entrypoint — It gives process isolation without duplicating the domain model.
+
+**Libraries:** —
+
+### phase-03-videos/TD-05
+
+**Recommendation:** Call ffprobe and ffmpeg directly, reading from a presigned URL — Two commands do not justify an unsupported wrapper, and range reads keep cost independent of file size. Binaries come from the Debian package in the project image. The frame is taken at 10% of the duration, which avoids black opening frames, and saved as JPEG.
+
+**Libraries:** —
+
+### phase-03-videos/TD-06
+
+**Recommendation:** Random 11-character id with a unique constraint — 64 random bits make collisions rare and the unique constraint plus retry makes them harmless.
+
+**Libraries:** —
+
+### phase-03-videos/TD-07
+
+**Recommendation:** API redirects to a presigned storage URL — It meets both capabilities while the API only authorizes. The URL lasts long enough for a viewing session, because players keep using the redirected address for later ranges.
+
+**Libraries:** —
+
+### phase-03-videos/TD-08
+
+**Recommendation:** Four states with an idempotent completion step — An outbox is disproportionate for one event. The job runs up to 3 attempts with exponential backoff; an invalid media file fails at once, without retry. After the last failure the video becomes `error` with a stored reason, and the source file is kept for diagnosis. The worker only changes a video that is still `processing`, so a job delivered twice has no effect.
+
+**Libraries:** —
 
 ## Inherited Decisions Detail
 
